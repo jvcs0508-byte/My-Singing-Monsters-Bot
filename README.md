@@ -7,3 +7,4 @@ IDEAS:
 
 IMPORTANT:
 - My computer is in 4k resolution. You might need to re-do the images.
+- This is run in the mobile version in bluestacks. I have not confirmed if it works on the PC (It might)
