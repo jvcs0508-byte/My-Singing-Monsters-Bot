@@ -1,3 +1,4 @@
+
 import random
 import pyautogui
 import time
@@ -13,9 +14,7 @@ islands = [
     'bblizard',
     'bone',
     'celestial',
-    'clubbox',
     'cold',
-    'composer',
     'crystal',
     'earth',
     'ethereal',
@@ -38,7 +37,6 @@ islands = [
     'seasonal',
     'shadow',
     'shugabush',
-    'tribal',
     'water',
     'wublin'
 ]
@@ -92,9 +90,8 @@ class Bot:
             return False
 
         try:
-            pyautogui.click(location)
+            pyautogui.click(location+(random.uniform(-25,25),random.uniform(-25,25)))
             self.recent_action = image
-
             time.sleep(delay)
             print(f"[SUCCESS] Clicked {image}")
 
@@ -140,31 +137,30 @@ class Bot:
             return False
 
         # Initial alignment
-        if not self.map():
-            return False
-
-        if not self.main():
-            return False
-
+        self.map()
+        
+        time.sleep(1)
+        
+        self.main(confidence = 0.9)
 
         pyautogui.moveTo(500, 500)
 
-        for i in range(25):
+        while not self.find_image("plant"):
             if not self.running:
                 return False
 
-            if self.find_image("plant"):
-                break
-
+            if self.click_image(island, confidence = 0.75):
+                return self.click_image("go")
+            
             pyautogui.scroll(100)
 
         # Search normal island menu
-        for i in range(25):
+        for i in range(23):
 
             if not self.running:
                 return False
 
-            if self.click_image(island):
+            if self.click_image(island, confidence = 0.75):
                 return self.click_image("go")
 
             pyautogui.scroll(-100)
@@ -174,16 +170,26 @@ class Bot:
         if not self.mirror():
             return False
 
-        for i in range(25):
+        pyautogui.moveTo(500, 500)
 
+        while not self.find_image("mirror plant"):
             if not self.running:
                 return False
 
-            if self.click_image(island):
+            if self.click_image(island, confidence = 0.75):
                 return self.click_image("go")
 
             pyautogui.scroll(100)
-            time.sleep(random.uniform(0.05, 0.15))
+
+        for i in range(10):
+            if not self.running:
+                return False
+
+            if self.click_image(island, confidence = 0.75):
+                return self.click_image("go")
+
+            pyautogui.scroll(-100)
+            time.sleep(random.uniform(0.2, 0.4))
 
         print(f"[FAILED] Could not find island: {island}")
         return False
@@ -194,37 +200,45 @@ class Bot:
 
     def pig(self):
         if self.click_image("pig", delay=1):
-            self.click_image("tick", delay=3)
+            return self.tick()
 
-    def gem(self):
-        self.click_image("gem", confidence=0.7)
+        return False
 
-    def heart(self):
-        self.click_image("heart", delay=1)
+    def gem(self, confidence=0.8):
+        return self.click_image("gem", confidence=confidence)
 
-    def clock(self):
-        self.click_image("clock", delay=1)
+    def heart(self, confidence=0.8):
+        return self.click_image("heart", confidence=confidence, delay=1)
 
-    def hatch(self):
-        self.click_image("hatch", delay=1)
+    def clock(self, confidence=0.8):
+        return self.click_image("clock", confidence=confidence, delay=1)
 
-    def tick(self):
-        self.click_image("tick", delay=1)
+    def hatch(self, confidence=0.8):
+        return self.click_image("hatch", confidence=confidence, delay=1)
 
-    def place(self):
-        self.click_image("place", delay=1)
+    def tick(self, confidence=0.8):
+        return self.click_image("tick", confidence=confidence, delay=1)
 
-    def breeding_structure(self):
-        self.click_image("breeding_structure", delay=1)
+    def place(self, confidence=0.8):
+        return self.click_image("place", confidence=confidence, delay=1)
 
-    def retry(self):
-        self.click_image("retry", delay=1)
+    def breeding_structure(self, confidence=0.8):
+        return self.click_image("breeding_structure", confidence=confidence, delay=1)
 
-    def main(self):
-        self.click_image("main", delay=1)
+    def retry(self, confidence=0.8):
+        return self.click_image("retry", confidence=confidence, delay=1)
 
-    def mirror(self):
-        self.click_image("mirror", delay=1)
+    def main(self, confidence=0.8):
+        return self.click_image("main", confidence=confidence, delay=1)
+
+    def mirror(self, confidence=0.8):
+        return self.click_image("mirror", confidence=confidence, delay=1)
+
+    def map(self, confidence=0.8):
+        return self.click_image("map", confidence=confidence, delay = 3)
+
+    def x(self, confidence=0.8):
+        return self.click_image("x", confidence=confidence, delay = 1)
     # ==========================================
     # ISLAND ROTATION
     # ==========================================
@@ -250,10 +264,13 @@ class Bot:
                     failed += 1
                     continue
 
+                time.sleep(5)
+
+                self.x(confidence = 0.8)
+
                 # Collect resources only
                 if not self.collect():
-                    print(f"[WARNING] Collection failed: {island}")
-                    failed += 1
+                    print(f"[WARNING] Collection failed: {island}. Will not count towards failure")
                     continue
 
                 completed += 1
