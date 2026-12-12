@@ -1,4 +1,3 @@
-
 import random
 import pyautogui
 import time
