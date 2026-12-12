@@ -239,6 +239,13 @@ class Bot:
 
     def x(self, confidence=0.8):
         return self.click_image("x", confidence=confidence, delay = 1)
+
+    def zoom_out_fully(self):
+        pyautogui.keyDown('ctrl')
+        for i in range(10):
+            pyautogui.scroll(-100)
+
+        pyautogui.keyUp('ctrl')
     # ==========================================
     # ISLAND ROTATION
     # ==========================================
