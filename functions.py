@@ -1,83 +1,72 @@
-
 import random
-import pyautogui
 import time
+import pyautogui
 
 
 # ==========================================
 # ISLAND CONFIGURATION
 # ==========================================
 
-islands = [
-    'plant',
-    'air',
-    'bblizard',
-    'bone',
-    'celestial',
-    'cold',
-    'crystal',
-    'earth',
-    'ethereal',
-    'etheral workshop',
-    'faerie',
-    'fire haven',
-    'fire oasis',
-    'light',
-    'magical sanctum',
-    'magical',
-    'mech',
-    'mirror air',
-    'mirror cold',
-    'mirror plant',
-    'mythical',
-    'paironormal major',
-    'paironormal minor',
-    'plasma',
-    'psychic',
-    'seasonal',
-    'shadow',
-    'shugabush',
-    'water',
-    'wublin'
+ISLANDS = [
+    'plant', 'air', 'bblizard', 'bone', 'celestial',
+    'cold', 'crystal', 'earth', 'ethereal', 'Ethereal Workshop',
+    'faerie', 'fire haven', 'fire oasis', 'light',
+    'magical sanctum', 'magical', 'mech', 'mirror air',
+    'mirror cold', 'mirror plant', 'mythical',
+    'paironormal major', 'paironormal minor', 'plasma',
+    'psychic', 'seasonal', 'shadow', 'shugabush',
+    'water', 'wublin'
 ]
 
 
 class Bot:
+    """Automates island navigation and reward collection."""
+
     def __init__(self):
         self.running = True
         self.recent_action = "None"
 
-        # Keep emergency failsafe enabled.
+        # Move the mouse to a screen corner to stop the bot.
         pyautogui.FAILSAFE = True
 
     # ==========================================
-    # CORE: IMAGE DETECTION
+    # IMAGE DETECTION
     # ==========================================
 
     def find_image(self, image, confidence=0.8):
-        """Find an image. Return its coordinates or None."""
+        """
+        Search the screen for an image.
 
+        Returns its centre coordinates if found,
+        or None if detection fails.
+        """
         try:
-            location = pyautogui.locateCenterOnScreen(
+            return pyautogui.locateCenterOnScreen(
                 f"images/{image}.png",
                 confidence=confidence
             )
 
-            if location is None:
-                print(f"[WARNING] {image} not found")
-                return None
-
-            return location
-
-        except Exception as e:
-            print(f"[ERROR] Image detection ({image}): {e}")
+        except Exception as error:
+            print(f"[ERROR] Detection failed for '{image}': {error}")
             return None
 
     # ==========================================
-    # CORE: ACTION EXECUTION
+    # ACTION EXECUTION
     # ==========================================
 
-    def click_image(self, image, confidence=0.8, delay=None):
+    def click_image(
+        self,
+        image,
+        confidence=0.8,
+        offset=(random.uniform(-25, 25), random.uniform(-25, 25)),
+        delay=None
+    ):
+        """
+        Find an image, click at an offset from its centre,
+        and wait before continuing.
+
+        Returns True if the click succeeds.
+        """
         if not self.running:
             return False
 
@@ -90,37 +79,47 @@ class Bot:
             return False
 
         try:
-            pyautogui.click(location+(random.uniform(-25,25),random.uniform(-25,25)))
+            pyautogui.click(location + offset)
+
             self.recent_action = image
             time.sleep(delay)
-            print(f"[SUCCESS] Clicked {image}")
 
+            print(f"[ACTION] Clicked '{image}'")
             return True
 
-        except Exception as e:
-            print(f"[ERROR] Clicking {image}: {e}")
+        except Exception as error:
+            print(f"[ERROR] Failed to click '{image}': {error}")
             return False
 
     # ==========================================
-    # HIGH-LEVEL WORKFLOWS
+    # WORKFLOWS
     # ==========================================
 
     def collect(self):
-        return self.pig() and self.gem()
+        """Collect the island's available rewards."""
+        self.pig()
+        time.sleep(5)
+
+        return self.gem()
 
     def incubate(self):
+        """Handle the incubation workflow."""
         self.heart()
         self.clock()
+
         self.recent_action = "incubate"
 
     def symphonize(self):
+        """Handle the monster hatching and placement workflow."""
         self.hatch()
         self.place()
         self.tick()
         self.zoom_out_fully()
+
         self.recent_action = "symphonize"
 
     def breed(self):
+        """Handle the breeding workflow."""
         self.breeding_structure()
         self.heart()
         self.retry()
@@ -128,165 +127,339 @@ class Bot:
         self.clock()
 
     # ==========================================
-    # ISLAND NAVIGATION  (So compliated I put it ona separate box)
+    # ISLAND NAVIGATION
     # ==========================================
 
+    def align_menu(self, anchor, island):
+        """
+        Scroll the island menu until its top anchor is visible.
+
+        If the requested island is found during alignment,
+        select it immediately instead.
+        """
+        attempts = 0
+        max_attempts = 40
+
+        print(f"[NAVIGATION] Aligning menu using '{anchor}'")
+
+        while not self.find_image(anchor):
+            if not self.running:
+                return False, False
+
+            if attempts >= max_attempts:
+                print(
+                    f"[ERROR] Could not align menu "
+                    f"after {max_attempts} attempts"
+                )
+                return False, False
+
+            # Check whether the target island is already visible.
+            if self.click_image(
+                island,
+                confidence=0.75,
+                offset=(
+                    600 + random.randint(-25, 25),
+                    random.randint(-25, 25)
+                ),
+                delay=1
+            ):
+                print(f"[NAVIGATION] Found '{island}' during alignment")
+                return False, self.click_image("go")
+
+            pyautogui.scroll(100)
+            attempts += 1
+
+        print("[NAVIGATION] Menu aligned")
+        return True, False
+
+    def search_menu(self, island, attempts):
+        """
+        Search for an island by repeatedly scrolling through the menu.
+
+        Returns the result of selecting the island,
+        or None if the island cannot be found.
+        """
+        print(
+            f"[NAVIGATION] Searching for '{island}' "
+            f"({attempts} attempts)"
+        )
+
+        for attempt in range(1, attempts + 1):
+            if not self.running:
+                return False
+
+            if self.click_image(
+                island,
+                confidence=0.75,
+                offset=(
+                    random.randint(-25, 25) + 600,
+                    random.randint(-25, 25) + 100
+                ),
+                delay=1
+            ):
+                print(
+                    f"[NAVIGATION] Found '{island}' "
+                    f"on attempt {attempt}"
+                )
+                return self.click_image("go")
+
+            pyautogui.scroll(-100)
+            time.sleep(random.uniform(0.2, 0.4))
+
+        print(
+            f"[NAVIGATION] '{island}' "
+            f"not found after {attempts} attempts"
+        )
+        return None
+
     def switch_island(self, island):
-        #ALLIGNMENT
+        """
+        Navigate to the requested island.
+
+        Searches normal islands first, then switches to
+        the mirror island menu if necessary.
+        """
         if not self.running:
             return False
 
-        # Initial alignment
-        self.map()
-        
-        time.sleep(1)
-        
-        self.main(confidence = 0.9)
+        print("[NAVIGATION] Opening island map")
 
-        pyautogui.moveTo(500, 500)
+        if not self.map():
+            print("[ERROR] Could not open island map")
+            return False
 
-        while not self.find_image("plant"):
-            if not self.running:
-                return False
-
-            if self.click_image(island, confidence = 0.75):
-                return self.click_image("go")
-            
-            pyautogui.scroll(100)
-
-        # Search normal island menu
-        for i in range(23):
-
-            if not self.running:
-                return False
-
-            if self.click_image(island, confidence = 0.75):
-                return self.click_image("go")
-
-            pyautogui.scroll(-100)
-            time.sleep(random.uniform(0.2, 0.4))
-
-        # Normal menu unsuccessful: try mirror menu
-        if not self.mirror():
+        if not self.main(confidence=0.9):
+            print("[ERROR] Could not open island selection menu")
             return False
 
         pyautogui.moveTo(500, 500)
 
-        while not self.find_image("mirror plant"):
-            if not self.running:
-                return False
+        # Search the normal island menu.
+        print("[NAVIGATION] Searching normal islands")
 
-            if self.click_image(island, confidence = 0.75):
-                return self.click_image("go")
+        aligned, result = self.align_menu("plant", island)
 
-            pyautogui.scroll(100)
+        if not aligned:
+            return result
 
-        for i in range(10):
-            if not self.running:
-                return False
+        result = self.search_menu(island, 23)
 
-            if self.click_image(island, confidence = 0.75):
-                return self.click_image("go")
+        if result is not None:
+            return result
 
-            pyautogui.scroll(-100)
-            time.sleep(random.uniform(0.2, 0.4))
+        # Search the mirror island menu.
+        print("[NAVIGATION] Switching to mirror islands")
 
-        print(f"[FAILED] Could not find island: {island}")
+        if not self.mirror():
+            print("[ERROR] Could not open mirror islands")
+            return False
+
+        pyautogui.moveTo(500, 500)
+
+        aligned, result = self.align_menu("mirror plant", island)
+
+        if not aligned:
+            return result
+
+        result = self.search_menu(island, 10)
+
+        if result is not None:
+            return result
+
+        print(f"[ERROR] Island '{island}' could not be located")
         return False
 
     # ==========================================
     # LOWER-LEVEL COMPONENTS
     # ==========================================
 
-    def pig(self):
-        if self.click_image("pig", delay=1):
+    def pig(self, confidence=0.9, delay=1):
+        """Click the reward pig and confirm the collection."""
+        if self.click_image(
+            "pig",
+            confidence,
+            delay=random.uniform(delay, delay + 0.5)
+        ):
             return self.tick()
 
         return False
 
-    def gem(self, confidence=0.8):
-        return self.click_image("gem", confidence=confidence)
+    def gem(self, confidence=0.7, delay=1):
+        """Collect the available gem."""
+        return self.click_image(
+            "gem",
+            confidence,
+            delay=random.uniform(delay, delay + 0.5)
+        )
 
-    def heart(self, confidence=0.8):
-        return self.click_image("heart", confidence=confidence, delay=1)
+    def heart(self, confidence=0.8, delay=1):
+        """Click the heart interaction."""
+        return self.click_image(
+            "heart",
+            confidence,
+            delay=random.uniform(delay, delay + 0.5)
+        )
 
-    def clock(self, confidence=0.8):
-        return self.click_image("clock", confidence=confidence, delay=1)
+    def clock(self, confidence=0.8, delay=1):
+        """Click the clock interaction."""
+        return self.click_image(
+            "clock",
+            confidence,
+            delay=random.uniform(delay, delay + 0.5)
+        )
 
-    def hatch(self, confidence=0.8):
-        return self.click_image("hatch", confidence=confidence, delay=1)
+    def hatch(self, confidence=0.8, delay=1):
+        """Click the hatch button."""
+        return self.click_image(
+            "hatch",
+            confidence,
+            delay=random.uniform(delay, delay + 0.5)
+        )
 
-    def tick(self, confidence=0.8):
-        return self.click_image("tick", confidence=confidence, delay=1)
+    def tick(self, confidence=0.8, delay=1):
+        """Confirm an interaction using the tick button."""
+        return self.click_image(
+            "tick",
+            confidence,
+            delay=random.uniform(delay, delay + 0.5)
+        )
 
-    def place(self, confidence=0.8):
-        return self.click_image("place", confidence=confidence, delay=1)
+    def place(self, confidence=0.8, delay=1):
+        """Click the monster placement button."""
+        return self.click_image(
+            "place",
+            confidence,
+            delay=random.uniform(delay, delay + 0.5)
+        )
 
-    def breeding_structure(self, confidence=0.8):
-        return self.click_image("breeding_structure", confidence=confidence, delay=1)
+    def breeding_structure(self, confidence=0.8, delay=1):
+        """Open the breeding structure."""
+        return self.click_image(
+            "breeding_structure",
+            confidence,
+            delay=random.uniform(delay, delay + 0.5)
+        )
 
-    def retry(self, confidence=0.8):
-        return self.click_image("retry", confidence=confidence, delay=1)
+    def retry(self, confidence=0.8, delay=1):
+        """Click the retry button."""
+        return self.click_image(
+            "retry",
+            confidence,
+            delay=random.uniform(delay, delay + 0.5)
+        )
 
-    def main(self, confidence=0.8):
-        return self.click_image("main", confidence=confidence, delay=1)
+    def main(self, confidence=0.8, delay=1):
+        """Open the main island selection menu."""
+        return self.click_image(
+            "main",
+            confidence,
+            delay=random.uniform(delay, delay + 0.5)
+        )
 
-    def mirror(self, confidence=0.8):
-        return self.click_image("mirror", confidence=confidence, delay=1)
+    def mirror(self, confidence=0.8, delay=1):
+        """Open the mirror island selection menu."""
+        return self.click_image(
+            "mirror",
+            confidence,
+            delay=random.uniform(delay, delay + 0.5)
+        )
 
-    def map(self, confidence=0.8):
-        return self.click_image("map", confidence=confidence, delay = 3)
+    def map(self, confidence=0.8, delay=3):
+        """Open the island map."""
+        return self.click_image(
+            "map",
+            confidence,
+            delay=random.uniform(delay, delay + 0.5)
+        )
 
-    def x(self, confidence=0.8):
-        return self.click_image("x", confidence=confidence, delay = 1)
+    def x(self, confidence=0.8, delay=1):
+        """Close the current interface."""
+        return self.click_image(
+            "x",
+            confidence,
+            delay=random.uniform(delay, delay + 0.5)
+        )
 
     def zoom_out_fully(self):
+        """Zoom out repeatedly while ensuring Ctrl is released."""
         pyautogui.keyDown('ctrl')
-        for i in range(10):
-            pyautogui.scroll(-100)
 
-        pyautogui.keyUp('ctrl')
+        try:
+            for _ in range(10):
+                pyautogui.scroll(-100)
+
+        finally:
+            pyautogui.keyUp('ctrl')
+
     # ==========================================
     # ISLAND ROTATION
     # ==========================================
 
     def run(self):
+        """
+        Process every configured island.
+
+        Tracks navigation failures separately from
+        collection failures.
+        """
         completed = 0
         failed = 0
+        collection_failed = 0
+
+        print(
+            f"[START] Beginning rotation "
+            f"of {len(ISLANDS)} islands"
+        )
 
         try:
-            for index, island in enumerate(islands):
+            for index, island in enumerate(ISLANDS):
 
                 if not self.running:
                     break
 
                 print(
-                    f"\n[ISLAND] {index + 1}/{len(islands)}: "
-                    f"{island}"
+                    f"\n========== ISLAND "
+                    f"{index + 1}/{len(ISLANDS)}: "
+                    f"{island.upper()} =========="
                 )
 
-                # Navigate to island
+                # Navigate to the requested island.
                 if not self.switch_island(island):
-                    print(f"[WARNING] Skipping island: {island}")
+                    print(f"[SKIP] Navigation failed: {island}")
                     failed += 1
                     continue
 
+                # Collect the island's available rewards.
+                print(
+                    f"[COLLECTION] Preparing to collect "
+                    f"on '{island}'"
+                )
+
                 time.sleep(5)
+                self.x()
+                self.zoom_out_fully()
 
-                self.x(confidence = 0.8)
-
-                # Collect resources only
                 if not self.collect():
-                    print(f"[WARNING] Collection failed: {island}. Will not count towards failure")
+                    print(
+                        f"[WARNING] Collection unsuccessful "
+                        f"on '{island}'"
+                    )
+                    collection_failed += 1
                     continue
 
                 completed += 1
-                print(f"[SUCCESS] Finished island: {island}")
+                print(f"[SUCCESS] Completed '{island}'")
 
-            print("\n========== ROTATION COMPLETE ==========")
-            print(f"Completed: {completed}")
-            print(f"Failed: {failed}")
-            print(f"Total: {len(islands)}")
+            # Display the final rotation statistics.
+            print("\n========== ROTATION SUMMARY ==========")
+            print(f"Successfully completed: {completed}")
+            print(f"Navigation failures: {failed}")
+            print(f"Collection failures: {collection_failed}")
+            print(
+                f"Islands processed: "
+                f"{completed + failed + collection_failed}"
+            )
+            print(f"Islands configured: {len(ISLANDS)}")
 
             return failed == 0
 
@@ -294,8 +467,11 @@ class Bot:
             print("[EMERGENCY] PyAutoGUI failsafe activated")
             return False
 
-        except Exception as e:
-            print(f"[FATAL ERROR] {e}")
+        except Exception as error:
+            print(
+                f"[FATAL] Unexpected error: "
+                f"{type(error).__name__}: {error}"
+            )
             return False
 
         finally:
@@ -307,13 +483,17 @@ class Bot:
     # ==========================================
 
     def status(self):
+        """Display the bot's final status."""
+        print("\n========== BOT STATUS ==========")
         print(f"Running: {self.running}")
-        print(f"Recent action: {self.recent_action}")
+        print(f"Last action: {self.recent_action}")
 
     def end(self):
+        """Stop the bot and update its status."""
         self.running = False
         self.recent_action = "end"
-        print("[STOPPED] Program ended")
+
+        print("\n[STOPPED] Bot execution ended")
 
 
 # ==========================================
